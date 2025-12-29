@@ -4,7 +4,7 @@ use color_eyre::Result;
 use num_bigint::BigInt;
 use num_traits::Zero;
 use wasmer::{imports, Function, Instance, Memory, MemoryType, Module, RuntimeError, Store};
-use wasmer_wasix::WasiEnv;
+use wasmer_wasix::{WasiEnv, WasiFunctionEnv};
 
 use num::ToPrimitive;
 
@@ -87,8 +87,12 @@ impl WitnessCalculator {
         };
         let instance = Instance::new(store, &module, &import_object)?;
         let exports = instance.exports.clone();
-        let mut wasi_env = WasiEnv::builder("calculateWitness").finalize(store)?;
-        wasi_env.initialize_with_memory(store, instance, Some(memory.clone()), false)?;
+
+        // Initialize WASI environment with the instance
+        let wasi_env = WasiEnv::builder("calculateWitness").build()?;
+        let mut func_env = WasiFunctionEnv::new(store, wasi_env);
+        func_env.initialize(store, instance.clone())?;
+
         let wasm = Wasm::new(exports, memory);
         Ok(wasm)
     }
